@@ -18,15 +18,23 @@
 # GLB_WINGIGH   = 0x1800
 #
 SHELL		= cmd.exe
+
+ifeq ($(BUILD_TYPE), Debug)
+GLB_DEBUG	= 1
+else
 GLB_DEBUG	= 0
+endif
+
 GLB_WINADR	= 0
 GLB_WINLOW    	= 0x1600
 GLB_WINGIGH   	= 0x1800
 
 ifeq ($(GLB_DEBUG), 0)
 TMP             = .\tmp_gcc\release
+OPT             = -Os
 else
 TMP             = .\tmp_gcc\debug
+OPT             = -g -O1
 endif
 
 #_________________________________________________________________________________________
@@ -35,7 +43,8 @@ endif
 #
 MSG_AS		= as:
 MSG_CC		= cc:
-MSG_LD		= ld:
+# For some reason STM CubeIDE treats messages, starting with 'ld:', as errors
+MSG_LD		= link:
 MSG_LB		= lb:
 MSG_CD		= cd:
 MSG_TX		= tx:
@@ -44,58 +53,77 @@ MSG_HT		= ht:
 #_________________________________________________________________________________________
 #
 # Пути к используемым инструментам (следует установить на фактические)
+# По умолчанию используются инструменты из системного %PATH%
+# CubeIDE устанавливает пути к собственному тулчейну
 #
-UTIL_PATH	= D:\ECC\UTIL
-TOOL_PATH	= D:\ECC\GNU\ARM472
-TOOL_LIB	= $(TOOL_PATH)\lib\gcc\arm-none-eabi\4.7.3\armv7-m\libgcc.a
-TOOL_PATH_INC	= $(TOOL_PATH)\arm-none-eabi\include
+# UTIL_PATH	= D:\ECC\UTIL
+# TOOL_PATH	= D:\ECC\GNU\ARM472
 
+ifdef TOOL_PATH
 AS		= $(TOOL_PATH)\bin\arm-none-eabi-as.exe
 CP		= $(TOOL_PATH)\bin\arm-none-eabi-cpp.exe
 CC		= $(TOOL_PATH)\bin\arm-none-eabi-gcc
 LD		= $(TOOL_PATH)\bin\arm-none-eabi-ld.exe
 LB		= $(TOOL_PATH)\bin\arm-none-eabi-ar.exe
-OBJC		= $(TOOL_PATH)\bin\arm-none-eabi-objcopy.exe
+OBJC	= $(TOOL_PATH)\bin\arm-none-eabi-objcopy.exe
+LIBS    = $(TOOL_PATH)\lib\gcc\arm-none-eabi\4.7.3\armv7-m\libgcc.a
+INC     = -I$(TOOL_PATH)\arm-none-eabi\include
+else
+AS		= arm-none-eabi-as.exe
+CP		= arm-none-eabi-cpp.exe
+CC		= arm-none-eabi-gcc
+LD		= arm-none-eabi-ld.exe
+LB		= arm-none-eabi-ar.exe
+OBJC    = arm-none-eabi-objcopy.exe
+LIBS    =
+INC     =
+endif
+
 RM		= del
 
+ifdef UTIL_PATH
 TX     		= $(UTIL_PATH)\atxt32.exe
 SREC		= $(UTIL_PATH)\srec_cat.exe
+else
+TX     		= atxt32
+SREC		= srec_cat
+endif
 
 #_________________________________________________________________________________________
 #
 # Общие используемые переменные
-# 
-INC	= -I$(TOOL_PATH_INC)
+#
 
 AFLAGS 	= -aghlms						\
 	  -mcpu=cortex-m3					\
-	  -mthumb						\
+	  -mthumb                           \
 	  -mlittle-endian					\
- 	  $(INC)
+ 	  $(INC)                            \
+ 	  -g
 
 CFLAGS 	= $(INC)						\
-	  -c							\
-	  -std=c99						\
-	  -Os							\
+	  -c								\
+	  -std=c99							\
+	  $(OPT)						 	\
 	  -Wa,-a,-ad						\
-	  -ffunction-sections					\
+	  -ffunction-sections				\
 	  -mcpu=cortex-m3					\
-	  -mthumb						\
-          -mlittle-endian					\
-	  -mno-unaligned-access					\
+	  -mthumb							\
+      -mlittle-endian					\
+	  -mno-unaligned-access				\
 	  -nostartfiles						\
 	  -Wchar-subscripts					\
 	  -Wimplicit-int					\
-	  -Wimplicit-function-declaration			\
-	  -Wcomment						\
-	  -Wformat						\
-	  -Wmain						\
+	  -Wimplicit-function-declaration	\
+	  -Wcomment							\
+	  -Wformat							\
+	  -Wmain							\
 	  -Wmissing-braces					\
-	  -Wnonnull						\
+	  -Wnonnull							\
 	  -Wparentheses						\
 	  -Wsequence-point					\
 	  -Wsign-compare					\
-	  -Wswitch						\
+	  -Wswitch							\
 	  -Wreturn-type						\
 	  -Wtrigraphs						\
 	  -Wunknown-pragmas					\
@@ -103,15 +131,15 @@ CFLAGS 	= $(INC)						\
 	  -Wunused-label					\
 	  -Wunused-value					\
 	  -Wunused-variable					\
-	  -Wvolatile-register-var				\
-	  -DDBG_ENABLE=$(GLB_DEBUG)				\
-	  -DWIN_ENABLE=$(GLB_WINADR)				\
-	  -DWIN_LOWADR=$(GLB_WINLOW)				\
+	  -Wvolatile-register-var			\
+	  -DDBG_ENABLE=$(GLB_DEBUG)			\
+	  -DWIN_ENABLE=$(GLB_WINADR)		\
+	  -DWIN_LOWADR=$(GLB_WINLOW)		\
 	  -DWIN_UPPADR=$(GLB_WINHIGH)
 
 PFLAGS	=
 LFLAGS	= --gc-sections						\
-	  --entry=bsp_image_base
+	      --entry=bsp_reset_handler
 
 #_________________________________________________________________________________________
 #
@@ -119,6 +147,7 @@ LFLAGS	= --gc-sections						\
 #
 define	do_as
 	@echo $(MSG_AS) $<
+	if not exist $(TMP) mkdir $(TMP)
 	$(TX) $< $(TMP)\$(basename $(notdir $<)).s -a -e -t -l@@
 	$(CP) $(TMP)\$(basename	$(notdir $<)).s	-o $(TMP)\$(basename $(notdir $<)).spp $(INC) $(PFLAGS)
 	$(AS) $(AFLAGS)	$(TMP)\$(basename $(notdir $<)).spp -o $@ -ahclms=$(TMP)\$(basename $(notdir $<)).lst
@@ -140,8 +169,6 @@ OBJS		= $(TMP)\a205.o                  		\
 HDRS		= c205.h					\
 		  debug.h					\
 		  ioport.h
-
-LIBS		= $(TOOL_LIB)
 
 #_________________________________________________________________________________________
 #
@@ -198,6 +225,8 @@ a205_gcc.hex:	$(OBJS) $(LIBS) $(HDRS)
 	$(LD) 	$(LFLAGS) $(OBJS) $(LIBS) -o $(TMP)\a205.elf -Map $(TMP)\m205.map -T $(TMP)\l205.ld
 	$(OBJC)	$(TMP)\a205.elf $(TMP)\a205.hex --gap-fill 255 -O ihex
 	$(SREC) $(TMP)\a205.hex -Intel -offset -0x08004000 -o a205_gcc.hex -Intel
+
+roms:
 	$(SREC) a205_gcc.hex -Intel rom\bk0011m.hex -Intel -offset -0x4000 -o a205_gcc11m.hex -Intel
 	$(SREC) a205_gcc.hex -Intel rom\bk0011.hex  -Intel -offset -0x4000 -o a205_gcc11.hex -Intel
 	$(SREC) a205_gcc.hex -Intel rom\bk0010.hex  -Intel -offset -0x4000 -o a205_gcc10.hex -Intel
@@ -211,3 +240,6 @@ $(TMP)\a205.o:		a205.a79	$(HDRS)		; $(do_as)
 $(TMP)\c205.o:		c205.c		$(HDRS)		; $(do_cc)
 $(TMP)\main.o:		main.c		$(HDRS)		; $(do_cc)
 $(TMP)\debug.o:		debug.c		$(HDRS)		; $(do_cc)
+
+clean:
+	del /Q $(TMP)\*
