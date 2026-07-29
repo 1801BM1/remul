@@ -23,6 +23,7 @@ unsigned int    app_copy[256];
 
 #define IO_OUTPUT               bPIO_MODE_OUTPUT
 #define IO_INPUT                bPIO_MODE_INPUT
+#define IO_AFUNC                bPIO_MODE_AFUNC
 #define IO_INPUT_PULL           (bPIO_MODE_INPUT | 0x10)
 #define IO_INPUT_ANALOG         bPIO_MODE_ANALOG
 
@@ -156,6 +157,11 @@ unsigned int    app_copy[256];
             Mode |= bPIO_MODE_ANALOG<<shift;                \
             break;                                          \
         }                                                   \
+        case bPIO_MODE_AFUNC:                               \
+        {                                                   \
+            Mode |= bPIO_MODE_AFUNC<<shift;                 \
+            break;                                          \
+        }                                                   \
         default:                                            \
         {                                                   \
             DBG_ASSERT(FALSE, "Invalid mode setting");      \
@@ -200,8 +206,9 @@ static void app_init_port(void)
         IO_PORT_SETUP(_TXD,     IO_OUTPUT,      1, 0);
         IO_PORT_SETUP(_RXD,     IO_INPUT,       0, 0);
         IO_PORT_SETUP(_READY,   IO_OUTPUT,      1, 1);
-        IO_PORT_SETUP(_TMS,     IO_INPUT_PULL,  1, 0);
-        IO_PORT_SETUP(_TCK,     IO_INPUT_PULL,  1, 0);
+        // We can't have JTAG, but we can have SWD, keep it
+        IO_PORT_SETUP(_TMS,     IO_AFUNC,       0, 0);
+        IO_PORT_SETUP(_TCK,     IO_AFUNC,       0, 0);
         IO_PORT_SETUP(_TDI,     IO_INPUT_PULL,  1, 0);
     }
     IO_PORT_SETUP_LEAVE(IO_PORT_A);
