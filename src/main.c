@@ -517,10 +517,13 @@ static void app_start_proc(void)
     //
     // Выполняем переход на циклическую процедуру
     //
+#if RUN_IN_ROM
     // Отладочный вариант исполнения из флеш-памяти
-    // addr = &app_rom_loop;
+    addr = &app_rom_loop;
+#else
     //
     addr = (APP_LOOP_PTR)(((unsigned int)app_copy) | 1);
+#endif
     addr(app_mapper, IO_PORT(_AD), IO_PORT(_SYNC));
 }
 

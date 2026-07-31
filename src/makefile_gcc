@@ -19,10 +19,17 @@
 #
 SHELL		= cmd.exe
 
-ifeq ($(BUILD_TYPE), Debug)
+ifeq ($(BUILD_TYPE), RomDebug)
+# Конфигурация RomDebug позволяет отлаживать весь код с использованием CubeIDE
+# Отладчик понимает только области, описанные как .code в ELF-файле
 GLB_DEBUG	= 1
+RUN_IN_ROM  = 1
+else ifeq ($(BUILD_TYPE), Debug)
+GLB_DEBUG	= 1
+RUN_IN_ROM  = 0
 else
 GLB_DEBUG	= 0
+RUN_IN_ROM  = 0
 endif
 
 GLB_WINADR	= 0
@@ -135,7 +142,8 @@ CFLAGS 	= $(INC)						\
 	  -DDBG_ENABLE=$(GLB_DEBUG)			\
 	  -DWIN_ENABLE=$(GLB_WINADR)		\
 	  -DWIN_LOWADR=$(GLB_WINLOW)		\
-	  -DWIN_UPPADR=$(GLB_WINHIGH)
+	  -DWIN_UPPADR=$(GLB_WINHIGH)       \
+	  -DRUN_IN_ROM=$(RUN_IN_ROM)
 
 PFLAGS	=
 LFLAGS	= --gc-sections						\
